@@ -75,17 +75,43 @@ describe('PC-02 Prueba para verificar que el campo teléfono solo acepte número
 // ─────────────────────────────────────────────────────────────
 describe('PC-03 Pruebas para seleccionar problemas por departamento', () => {
   beforeEach(() => {
+    // Las intercepciones deben registrarse antes de cy.visit
+    cy.intercept('GET', '**/departamentos/ordenadosPorId*', {
+      statusCode: 200,
+      body: {
+        data: [
+          { id: 3, nombre: 'Alumbrado Público', nombreamigable: 'Alumbrado público', estado: 'Alta' },
+          { id: 6, nombre: 'Calles', nombreamigable: 'Calles', estado: 'Alta' },
+        ],
+        error: null,
+      },
+    }).as('departamentos');
+
+    cy.intercept('GET', '**/problemas/departamentoId*', {
+      statusCode: 200,
+      body: {
+        data: [
+          { id: 1, nombre: 'Falla de iluminación', nombreamigable: 'Falla de iluminación', estado: 'Alta' },
+        ],
+        error: null,
+      },
+    }).as('problemas');
+
     cy.visit('/');
   });
 
   it('No permitir seleccionar un problema sin un departamento seleccionado', () => {
     cy.contains('Crear reporte').click();
+    cy.wait('@departamentos');
 
-    cy.get('select[name="departamento"] option', { timeout: 10000 }).should('have.length.greaterThan', 1);
+    cy.get('select[name="departamento"] option').should('have.length.greaterThan', 1);
     cy.get('select[name="problema"]').should('be.disabled');
 
     cy.get('select[name="departamento"]').select('Alumbrado público');
+    cy.wait('@problemas');
+
     cy.get('select[name="problema"]').should('not.be.disabled');
+    cy.get('select[name="problema"] option').should('have.length.greaterThan', 1);
   });
 });
 // ─────────────────────────────────────────────────────────────
