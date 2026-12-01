@@ -139,7 +139,7 @@ jobs:
 
           # Parámetros del entrenamiento
           EPOCHS: 5
-          MIN_IMAGENES: 20
+          MIN_IMAGENES: 1
           CONF_ETIQUETA: 0.5
 
           # Mostrar los prints inmediatamente en GitHub Actions
