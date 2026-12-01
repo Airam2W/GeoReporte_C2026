@@ -82,6 +82,7 @@ jobs:
           pip install numpy
           pip install onnx
           pip install onnxruntime
+          pip install onnxslim>=0.1.82
 
           echo "Verificando dependencias..."
 

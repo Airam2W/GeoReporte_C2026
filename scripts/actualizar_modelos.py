@@ -152,28 +152,76 @@ def subir(bucket: str, ruta: str, contenido: bytes) -> None:
 # ONNX: configuración y validación
 # ----------------------------------------------------------------------
 
+
 def config_exportacion(onnx_viejo: Path) -> dict:
-    """Obtiene del ONNX actual la configuración de exportación cuando es posible."""
-    cfg = {"imgsz": 640, "dynamic": False, "simplify": True}
+    """Recupera la configuración de entrada y salida del ONNX actual."""
+    cfg = {
+        "imgsz": 640,
+        "dynamic": False,
+        "simplify": True,
+    }
+
     try:
         sesion = ort.InferenceSession(
-            str(onnx_viejo), providers=["CPUExecutionProvider"]
+            str(onnx_viejo),
+            providers=["CPUExecutionProvider"],
         )
-        forma = sesion.get_inputs()[0].shape
-        if len(forma) == 4:
-            if isinstance(forma[2], int) and forma[2] > 0:
-                cfg["imgsz"] = forma[2]
-            cfg["dynamic"] = any(not isinstance(dimension, int) for dimension in forma)
 
-        modelo = onnx.load(str(onnx_viejo), load_external_data=False)
+        # Recuperar tamaño de entrada.
+        forma_entrada = sesion.get_inputs()[0].shape
+
+        if len(forma_entrada) == 4:
+            if isinstance(forma_entrada[2], int) and forma_entrada[2] > 0:
+                cfg["imgsz"] = forma_entrada[2]
+
+            cfg["dynamic"] = any(
+                not isinstance(dimension, int)
+                for dimension in forma_entrada
+            )
+
+        # Recuperar formato de salida.
+        salidas = sesion.get_outputs()
+
+        if len(salidas) == 1:
+            forma_salida = salidas[0].shape
+
+            # Formato de detecciones con NMS integrado:
+            # [batch, max_det, 6]
+            if (
+                len(forma_salida) == 3
+                and forma_salida[-1] == 6
+                and isinstance(forma_salida[1], int)
+            ):
+                cfg["nms"] = True
+                cfg["max_det"] = forma_salida[1]
+
+                log(
+                    f"El ONNX original utiliza NMS integrado. "
+                    f"Se conservará max_det={cfg['max_det']}."
+                )
+
+            else:
+                cfg["nms"] = False
+                log(
+                    "El ONNX original utiliza salida sin NMS integrado."
+                )
+
+        # Recuperar opset.
+        modelo = onnx.load(
+            str(onnx_viejo),
+            load_external_data=False,
+        )
+
         for opset in modelo.opset_import:
             if opset.domain in ("", "ai.onnx"):
                 cfg["opset"] = opset.version
+
+        log(f"Configuración recuperada del ONNX original: {cfg}")
+
     except Exception as error:
-        log(
-            "No se pudo leer la configuración del ONNX actual; "
-            f"se usarán valores por defecto: {error}"
-        )
+        raise RuntimeError(
+            f"No se pudo recuperar la configuración del ONNX original: {error}"
+        ) from error
 
     return cfg
 
