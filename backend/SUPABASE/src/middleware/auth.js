@@ -1,26 +1,44 @@
 import jwt from 'jsonwebtoken'
-// Asegúrate de importar tu cliente de Supabase configurado
-import { supabase } from '../config/supabase.js' // Ajusta la ruta según tu estructura de proyecto
+import { supabase } from '../config/supabase.js'
 
 // 1. Middleware que intercepta el Header "Authorization: Bearer <token>"
 export const verificarTokenJWT = async (req, res, next) => {
     const authHeader = req.headers['authorization']
-    const token = authHeader && authHeader.split(' ')[1] // Formato: Bearer TOKEN
+    const token = authHeader && authHeader.split(' ')[1]
 
     if (!token) {
-        return res.status(401).json({ ok: false, mensaje: 'Acceso denegado. No se proporcionó un token.' })
+        return res.status(401).json({
+            ok: false,
+            codigo: 'TOKEN_NO_PROPORCIONADO',
+            mensaje: 'Acceso denegado. No se proporcionó un token.'
+        })
     }
 
     try {
         // Verificamos el token usando el secreto del .env
         const decoded = jwt.verify(token, process.env.JWT_SECRET)
-        
-        // Inyectamos los datos del usuario decodificados en la petición (ej. correo, tipo_id)
-        req.user = decoded 
+
+        // Inyectamos los datos del usuario decodificados
+        req.user = decoded
+
         next()
+
     } catch (error) {
         console.error('Error al verificar el JWT:', error.message)
-        return res.status(403).json({ ok: false, mensaje: 'Token inválido o expirado.' })
+
+        if (error.name === 'TokenExpiredError') {
+            return res.status(401).json({
+                ok: false,
+                codigo: 'TOKEN_EXPIRADO',
+                mensaje: 'Tu sesión ha expirado. Inicia sesión nuevamente.'
+            })
+        }
+
+        return res.status(401).json({
+            ok: false,
+            codigo: 'TOKEN_INVALIDO',
+            mensaje: 'El token no es válido. Inicia sesión nuevamente.'
+        })
     }
 }
 
@@ -48,7 +66,7 @@ export const validarAutenticacion = async (req, res, next) => {
         const { data, error } = await supabase
             .from('usuarios')
             .select('estadoadministrativo')
-            .eq('correo', user.correo)
+            .ilike('correo', user.correo)
             .maybeSingle()
 
         // Si hay error, si no devolvió registro (no existe el correo) o si el estado en BD no es Alta
@@ -76,7 +94,7 @@ export const validarAutorizacion = (rolesPermitidos = []) => {
         }
 
         const validarRolEnBaseDeDatos = async (correo, tipo_id) => {
-            const { data, error } = await supabase.from('usuarios').select('tipousuario_id').eq('correo', correo).maybeSingle()
+            const { data, error } = await supabase.from('usuarios').select('tipousuario_id').ilike('correo', correo).maybeSingle()
             if (error) return false
             return data && data.tipousuario_id === tipo_id
         }

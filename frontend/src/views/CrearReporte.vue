@@ -70,12 +70,16 @@
       <div class="pin-sombra"></div>
     </figure>
 
-    <button v-show="!panelAbierto" class="btn-regresar" @click="irA('/')">
-      <Undo />
+    <button v-show="!panelAbierto" type="button" class="btn-inicio-top-right" @click="irA('/')" title="Ir al inicio">
+      <Undo class="icono-inicio" />
+      <span>Inicio</span>
     </button>
 
-    <button v-show="!panelAbierto" class="btn-agregar" @click="abrirPanel">
-      <Plus />
+    <!-- Acción principal flotante (FAB extendido) -->
+    <button v-show="!panelAbierto" type="button" class="fab-agregar" @click="abrirPanel"
+      aria-label="Crear nuevo reporte">
+      <Plus class="icono-accion" />
+      <span>Nuevo reporte</span>
     </button>
 
     <!-- Panel formulario / modo mapa -->
@@ -284,7 +288,7 @@
                 ? 'Validando fotografía...'
                 : enviando
                   ? 'Enviando...'
-            : 'Enviar Reporte'
+                  : 'Enviar Reporte'
             }}
           </button>
         </form>

@@ -36,17 +36,14 @@ export const esperarUsuario = (timeoutMs = 3000): Promise<string> => {
     }, intervalo);
   });
 }
+
 // Helper para llamadas — nunca lanza excepción, siempre devuelve { data, error }
 async function request(path: string, options: RequestInit = {}) {
   try {
-    // 1. Pausa la ejecución hasta asegurar que el token ya esté disponible (máx 2 segundos)
-    // Nota: Descoméntalo si haces peticiones críticas justo al renderizar la app por primera vez
-    // await esperarToken(2000).catch(() => null); 
-
-    // 2. Traemos el token más fresco del almacenamiento
+    // 1. Traemos el token más fresco del almacenamiento
     usuarioToken = localStorage.getItem('userToken');
 
-    // 3. Configuramos los headers dinámicamente
+    // 2. Configuramos los headers dinámicamente
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       ...options.headers,
@@ -56,24 +53,43 @@ async function request(path: string, options: RequestInit = {}) {
       headers['Authorization'] = `Bearer ${usuarioToken}`;
     }
 
-    // 4. Realizamos el fetch
+    // 3. Realizamos el fetch
     const res = await fetch(`${API_URL}${path}`, {
       ...options,
       headers,
     });
-    
+
     const result = await res.json();
 
-    // Si el token expiró o no es válido (HTTP 401), limpia el almacenamiento y expulsa al usuario
-    if (res.status === 401 || (result?.error && (result.error.message?.includes('expirado') || result.error.message?.includes('expired')))) {
+    // 4. Si el JWT expiró o es inválido, cerramos la sesión
+    if (
+      res.status === 401 &&
+      (
+        result?.codigo === 'TOKEN_EXPIRADO' ||
+        result?.codigo === 'TOKEN_INVALIDO'
+      )
+    ) {
+      usuarioToken = null;
+
       localStorage.removeItem('userToken');
-      router.push('/');
+
+      // Redirigimos al inicio
+      if (router.currentRoute.value.path !== '/') {
+        await router.replace('/');
+      }
+
+      return result;
     }
 
     return result;
-    
+
   } catch (err: any) {
-    return { data: null, error: { message: err?.message || 'Error de red' } };
+    return {
+      data: null,
+      error: {
+        message: err?.message || 'Error de red'
+      }
+    };
   }
 }
 

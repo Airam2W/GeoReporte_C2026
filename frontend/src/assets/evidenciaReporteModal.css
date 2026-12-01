@@ -32,3 +32,20 @@ textarea:focus { border-color: #621132; }
 .zona-foto span { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 16px; }
 .zona-foto small { color: #999; font-size: 0.75rem; }
 .zona-foto img { width: 100%; max-height: 240px; object-fit: contain; } 
+
+.acciones-foto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.acciones-foto button {
+  flex: 1 1 140px;
+}
+
+.acciones-foto button:disabled,
+.zona-foto:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

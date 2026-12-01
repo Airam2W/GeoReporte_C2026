@@ -42,7 +42,7 @@
 
               <div class="info-grupo-doble" style="margin-top: 16px">
                 <div class="info-item">
-                  <label>Departamento</label>
+                  <label>Departamento / Superior</label>
                   <p>{{ usuario.departamentoNombre || 'No asignado / Externo' }}</p>
                 </div>
               </div>

@@ -931,6 +931,7 @@ router.get(
             .select([
                 'folio',
                 'descripcion',
+                'correo',
                 'nombre',
                 'telefono',
                 'domicilio',

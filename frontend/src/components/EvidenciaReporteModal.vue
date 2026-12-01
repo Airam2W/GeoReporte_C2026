@@ -13,7 +13,7 @@
         <form id="formEvidencia" class="modal-body form-grid" @submit.prevent="enviar">
           <!-- Título fijo (Finalizar) o select (Avance) -->
           <div class="input-grupo">
-            <label>{{ tituloFijo ? 'Tipo de cierre' : 'Tipo de avance' }}</label>
+            <label>{{ etiquetaTitulo }}</label>
             <input v-if="tituloFijo" type="text" :value="titulos[0]?.nombre || ''" disabled />
             <select v-else v-model="tituloId" :class="{ 'input-error': errores.titulo }">
               <option value="">Seleccione una opción...</option>
@@ -24,40 +24,44 @@
 
           <div class="input-grupo">
             <label>Notas</label>
-            <textarea
-              v-model="notas"
-              rows="4"
-              placeholder="Describe lo realizado..."
-              :class="{ 'input-error': errores.notas }"
-            ></textarea>
+            <textarea v-model="notas" rows="4" placeholder="Describe lo realizado..."
+              :class="{ 'input-error': errores.notas }"></textarea>
             <span v-if="errores.notas" class="msg-error">{{ errores.notas }}</span>
           </div>
 
           <div class="input-grupo">
             <label>Evidencia fotográfica</label>
-            <input
-              ref="inputArchivo"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              class="archivo-oculto"
-              @change="elegirArchivo"
-            />
-            <button
-              type="button"
-              class="zona-foto"
-              :class="{ 'input-error': errores.foto }"
-              @click="inputArchivo?.click()"
-            >
+
+            <!-- Cámara (en celular abre la cámara trasera) -->
+            <input ref="inputCamara" type="file" accept="image/*" capture="environment" class="archivo-oculto"
+              @change="elegirArchivo" />
+            <!-- Galería / archivos -->
+            <input ref="inputGaleria" type="file" accept="image/jpeg,image/png,image/webp" class="archivo-oculto"
+              @change="elegirArchivo" />
+
+            <button type="button" class="zona-foto" :class="{ 'input-error': errores.foto }" :disabled="procesandoFoto"
+              @click="inputCamara?.click()">
               <img v-if="vistaPrevia" :src="vistaPrevia" alt="Vista previa" />
-              <span v-else>📷 Toca para subir una imagen<small>JPG, PNG o WEBP · máx. 5 MB</small></span>
+              <span v-else-if="procesandoFoto">Procesando imagen...</span>
+              <span v-else>📷 Aún no hay imagen<small>JPG, PNG o WEBP · máx. 5 MB</small></span>
             </button>
+
+            <div class="acciones-foto">
+              <button type="button" class="btn-primario" :disabled="procesandoFoto" @click="inputCamara?.click()">
+                📷 {{ vistaPrevia ? 'Volver a tomar' : 'Tomar foto' }}
+              </button>
+              <button type="button" class="btn-secundario" :disabled="procesandoFoto" @click="inputGaleria?.click()">
+                🖼️ Elegir de galería
+              </button>
+            </div>
+
             <span v-if="errores.foto" class="msg-error">{{ errores.foto }}</span>
           </div>
         </form>
 
         <div class="modal-footer">
           <button class="btn-secundario" type="button" @click="cerrar">Cancelar</button>
-          <button form="formEvidencia" type="submit" class="btn-primario" :disabled="guardando">
+          <button form="formEvidencia" type="submit" class="btn-primario" :disabled="guardando || procesandoFoto">
             {{ guardando ? 'Enviando...' : 'Enviar' }}
           </button>
         </div>
@@ -76,6 +80,7 @@ const props = defineProps({
   titulos: { type: Array as () => any[], default: () => [] },
   tituloFijo: { type: Boolean, default: false }, // true = usa solo el primer título
   guardando: { type: Boolean, default: false },
+  etiquetaTitulo: { type: String, default: 'Tipo de registro' },
 })
 const emit = defineEmits(['close', 'confirm'])
 
@@ -85,7 +90,9 @@ const notas = ref('')
 const archivo = ref<File | null>(null)
 const vistaPrevia = ref('')
 const errores = ref<Record<string, string>>({})
-const inputArchivo = ref<HTMLInputElement | null>(null)
+const inputCamara = ref<HTMLInputElement | null>(null)
+const inputGaleria = ref<HTMLInputElement | null>(null)
+const procesandoFoto = ref(false)
 
 // Con título fijo, el id siempre es el del primero; si no, el elegido
 const tituloId = computed({
@@ -107,28 +114,82 @@ watch(
       archivo.value = null
       errores.value = {}
       limpiarVista()
-      if (inputArchivo.value) inputArchivo.value.value = ''
+      if (inputCamara.value) inputCamara.value.value = ''
+      if (inputGaleria.value) inputGaleria.value.value = ''
+      procesandoFoto.value = false
     }
   },
 )
 
 onBeforeUnmount(limpiarVista)
 
-const elegirArchivo = (e: Event) => {
-  const f = (e.target as HTMLInputElement).files?.[0]
+const MAX_LADO = 1920 // px del lado mayor
+
+// Reduce y convierte a JPG para que las fotos del celular no superen el límite
+const optimizarImagen = (f: File): Promise<File> =>
+  new Promise((resolve) => {
+    const url = URL.createObjectURL(f)
+    const img = new Image()
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      try {
+        const escala = Math.min(1, MAX_LADO / Math.max(img.naturalWidth, img.naturalHeight))
+        const w = Math.round(img.naturalWidth * escala)
+        const h = Math.round(img.naturalHeight * escala)
+        const canvas = document.createElement('canvas')
+        canvas.width = w
+        canvas.height = h
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return resolve(f)
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(0, 0, w, h)
+        ctx.drawImage(img, 0, 0, w, h)
+        canvas.toBlob(
+          (blob) => {
+            // Si no mejoró (ya era pequeña), se conserva la original
+            if (!blob || (escala === 1 && f.type === 'image/jpeg' && blob.size >= f.size)) {
+              return resolve(f)
+            }
+            resolve(new File([blob], `foto_${Date.now()}.jpg`, { type: 'image/jpeg' }))
+          },
+          'image/jpeg',
+          0.85,
+        )
+      } catch {
+        resolve(f)
+      }
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      resolve(f)
+    }
+    img.src = url
+  })
+
+const elegirArchivo = async (e: Event) => {
+  const input = e.target as HTMLInputElement
+  const original = input.files?.[0]
+  input.value = '' // permite volver a elegir o tomar la misma foto
   errores.value.foto = ''
-  if (!f) return
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
-    errores.value.foto = 'Formato no válido. Usa JPG, PNG o WEBP.'
-    return
+  if (!original) return
+
+  procesandoFoto.value = true
+  try {
+    const f = await optimizarImagen(original)
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
+      errores.value.foto = 'Formato no válido. Usa JPG, PNG o WEBP.'
+      return
+    }
+    if (f.size > MAX_BYTES) {
+      errores.value.foto = 'La imagen supera los 5 MB.'
+      return
+    }
+    limpiarVista()
+    archivo.value = f
+    vistaPrevia.value = URL.createObjectURL(f)
+  } finally {
+    procesandoFoto.value = false
   }
-  if (f.size > MAX_BYTES) {
-    errores.value.foto = 'La imagen supera los 5 MB.'
-    return
-  }
-  limpiarVista()
-  archivo.value = f
-  vistaPrevia.value = URL.createObjectURL(f)
 }
 
 const cerrar = () => emit('close')

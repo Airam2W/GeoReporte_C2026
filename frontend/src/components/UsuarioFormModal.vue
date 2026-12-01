@@ -13,7 +13,7 @@
               <label>Tipo de Usuario</label>
               <select name="rol" v-model="form.tipousuario_id" :class="{ 'input-error': errores.tipousuario_id }"
                 @change="validarDepartamento">
-                <option value="">Seleccione un rol...</option>
+                <option value="" disabled>Seleccione un rol...</option>
                 <option v-for="rol in roles" :key="rol.id" :value="rol.id">{{ rol.nombre }}</option>
               </select>
               <span v-if="errores.tipousuario_id" class="msg-error">{{
@@ -26,7 +26,7 @@
               <label>Departamento</label>
               <select name="departamento" v-model="form.departamento_id"
                 :class="{ 'input-error': errores.departamento_id }">
-                <option value="">Seleccione...</option>
+                <option value="" disabled>Seleccione un departamento...</option>
                 <option v-for="dep in departamentos" :key="dep.id" :value="dep.id">
                   {{ dep.nombre }}
                 </option>
@@ -40,9 +40,9 @@
             <div class="input-grupo" v-if="form.tipousuario_id == 4">
               <label>Supervisor</label>
               <select v-model="form.departamento_id" :class="{ 'input-error': errores.departamento_id }">
-                <option value="">Seleccione...</option>
+                <option value="" disabled>Seleccione a un supervisor...</option>
                 <option v-for="sup in supervisores" :key="sup.id" :value="sup.id">
-                  {{ sup.usuarios.nombre }} {{ sup.usuarios.apellido_p }}
+                  {{ sup.usuarios.nombre }} {{ sup.usuarios.apellido_p }} {{ sup.usuarios.apellido_m }}
                 </option>
               </select>
               <span v-if="errores.departamento_id" class="msg-error">{{
@@ -54,9 +54,9 @@
             <div class="input-grupo" v-if="form.tipousuario_id == 5">
               <label>Jefe</label>
               <select v-model="form.departamento_id" :class="{ 'input-error': errores.departamento_id }">
-                <option value="">Seleccione...</option>
+                <option value="" disabled>Seleccione a un jefe...</option>
                 <option v-for="j in jefes" :key="j.id" :value="j.id">
-                  {{ j.usuarios.nombre }} {{ j.usuarios.apellido_p }}
+                  {{ j.usuarios.nombre }} {{ j.usuarios.apellido_p }} {{ j.usuarios.apellido_m }}
                 </option>
               </select>
               <span v-if="errores.departamento_id" class="msg-error">{{
@@ -68,7 +68,7 @@
             <div class="input-grupo" v-if="form.tipousuario_id == 6">
               <label>Departamento Externo</label>
               <select v-model="form.departamento_id" :class="{ 'input-error': errores.departamento_id }">
-                <option value="">Seleccione...</option>
+                <option value="" disabled>Seleccione un departamento externo...</option>
                 <option v-for="dep in departamentosExternos" :key="dep.id" :value="dep.id">
                   {{ dep.departamento }}
                 </option>
@@ -146,7 +146,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, defineProps, defineEmits } from 'vue'
+import { ref, watch, computed, defineProps, defineEmits } from 'vue'
 import { obtenerCorreoUnico } from '../services/supabaseController'
 
 const props = defineProps({
@@ -165,6 +165,20 @@ const mostrarContrasena = ref(false)
 
 const esEdicion = ref(false)
 const errores = ref<Record<string, string>>({})
+
+// Si el superior actual no viene en la lista (p. ej. el padre filtra por estado),
+// se agrega con el nombre que ya trae el usuario para que aparezca seleccionado.
+const conSuperiorActual = (lista: any[]) => {
+  const id = Number(form.value.departamento_id)
+  const nombre = props.usuarioAEditar?.departamentoNombre
+  if (!esEdicion.value || !id || !nombre) return lista
+  if (lista.some((x) => Number(x.id) === id)) return lista
+  return [{ id, usuarios: { nombre, apellido_p: '' } }, ...lista]
+}
+
+const supervisoresOpc = computed(() => conSuperiorActual(props.supervisores as any[]))
+const jefesOpc = computed(() => conSuperiorActual(props.jefes as any[]))
+
 const form = ref({
   id: '',
   nombre: '',
@@ -176,6 +190,25 @@ const form = ref({
   departamento_id: '',
 })
 
+const primero = (v: any) => (Array.isArray(v) ? v[0] : v)
+
+// Id del superior: supervisor del Jefe (4), jefe del Trabajador (5) o departamento (2, 3, 6)
+const obtenerSuperiorId = (u: any): any => {
+  const tipo = Number(u.tipousuario_id)
+  let id: any
+
+  if (tipo === 4) {
+    id = u.supervisor?.id ?? primero(u.jefes)?.supervisores?.id
+  } else if (tipo === 5) {
+    id = u.jefe?.id ?? primero(u.trabajadores)?.jefes?.id
+  } else {
+    id = u.departamento_id
+  }
+
+  return id ? Number(id) : ''
+}
+
+
 watch(
   () => props.visible,
   (newVal) => {
@@ -183,12 +216,13 @@ watch(
       errores.value = {}
       mostrarContrasena.value = false
       if (props.usuarioAEditar) {
+        console.log('Usuario a editar:', props.usuarioAEditar)
         esEdicion.value = true
         form.value = {
           ...props.usuarioAEditar,
           contrasena: '',
           tipousuario_id: props.usuarioAEditar.tipousuario_id || '',
-          departamento_id: props.usuarioAEditar.departamento_id || '',
+          departamento_id: obtenerSuperiorId(props.usuarioAEditar),
         }
       } else {
         esEdicion.value = false
@@ -219,6 +253,18 @@ const validarDepartamento = () => {
 const guardar = async () => {
   errores.value = {}
   let esValido = true
+
+    // Un Jefe siempre tiene supervisor, un Trabajador siempre tiene jefe
+  const mensajesSuperior: Record<number, string> = {
+    4: 'Un jefe debe tener un supervisor',
+    5: 'Un trabajador debe tener un jefe',
+    6: 'Selecciona el departamento externo',
+  }
+  const tipoRol = Number(form.value.tipousuario_id)
+  if (mensajesSuperior[tipoRol] && ((!form.value.departamento_id) || form.value.departamento_id === '')) {
+    errores.value.departamento_id = mensajesSuperior[tipoRol] 
+    esValido = false
+  }
 
   if (!form.value.nombre.trim()) {
     errores.value.nombre = 'El nombre es obligatorio'

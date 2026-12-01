@@ -64,6 +64,15 @@
             </option>
           </select>
         </div>
+
+        <div class="filtro-grupo">
+          <select v-model="filtros.prioridad">
+            <option value="">Todas las prioridades</option>
+            <option v-for="(p, id) in PRIORIDADES" :key="id" :value="String(id)">
+              {{ p.nombre }}
+            </option>
+          </select>
+        </div>
       </section>
 
       <!-- Tabla (en móvil se convierte en tarjetas) -->
@@ -74,6 +83,7 @@
               <th>FOLIO</th>
               <th>PROBLEMA</th>
               <th>DOMICILIO</th>
+              <th class="col-prioridad text-center">PRIORIDAD</th>
               <th class="text-center">ACCIONES</th>
             </tr>
           </thead>
@@ -88,6 +98,7 @@
                     <span class="skeleton sk-icono"></span>
                   </div>
                 </td>
+                <td data-label="Prioridad" class="col-prioridad"><span class="skeleton sk-icono"></span></td>
                 <td>
                   <div class="sk-acciones">
                     <span v-for="b in botonesSkeleton" :key="b" class="skeleton sk-boton"></span>
@@ -96,7 +107,7 @@
               </tr>
             </template>
             <tr v-else-if="reportesFiltrados.length === 0" class="fila-vacia">
-              <td colspan="4">No se encontraron reportes con estos filtros.</td>
+              <td colspan="5">No se encontraron reportes con estos filtros.</td>
             </tr>
             <tr v-else v-for="reporte in reportesFiltrados" :key="reporte.folio" class="fila-datos">
               <td class="font-mono" data-label="Folio">
@@ -114,6 +125,16 @@
                     <MapMarker class="btn-mapa" />
                   </button>
                 </div>
+              </td>
+              <td data-label="Prioridad" class="col-prioridad">
+                <span v-if="infoPrioridad(reporte.prioridad)" class="prioridad-icono"
+                  :title="`Prioridad: ${infoPrioridad(reporte.prioridad)!.nombre}`"
+                  :aria-label="`Prioridad ${infoPrioridad(reporte.prioridad)!.nombre}`"
+                  :style="{ background: infoPrioridad(reporte.prioridad)!.color + '1a' }">
+                  <component :is="infoPrioridad(reporte.prioridad)!.icono"
+                    :color="infoPrioridad(reporte.prioridad)!.color" />
+                </span>
+                <span v-else>—</span>
               </td>
               <td class="acciones-celda">
                 <button class="btn-accion btn-pdf" title="Descargar PDF" @click="descargarPDF(reporte)">
@@ -147,8 +168,9 @@
       @enviarPeticionFinalizacion="finalizarReporte" />
 
     <EvidenciaReporteModal :visible="modalEvidenciaVisible" :folio="folioEvidencia" :encabezado="encabezadoModal"
-      :titulos="titulosModal" :titulo-fijo="modoEvidencia === 'finalizar'" :guardando="guardandoEvidencia"
-      @close="cerrarEvidencia" @confirm="confirmarEvidencia" />
+      :titulos="titulosModal" :titulo-fijo="true"
+      :etiqueta-titulo="modoEvidencia === 'finalizar' ? 'Tipo de cierre' : 'Tipo de avance'"
+      :guardando="guardandoEvidencia" @close="cerrarEvidencia" @confirm="confirmarEvidencia" />
 
     <DescargarPdfModal :visible="modalPdfVisible" :folio="reportePdf?.folio || ''" :correo-inicial="jefe?.correo || ''"
       :procesando="procesandoPdf" @close="cerrarModalPdf" @descargar="descargarSoloLocal" @enviar="descargarYEnviar" />
@@ -190,6 +212,12 @@ import Hourglass from '@primeicons/vue/hourglass';
 
 import MapMarker from '@primeicons/vue/map-marker';
 
+import AngleDoubleUp from '@primeicons/vue/angle-double-up'
+import AngleUp from '@primeicons/vue/angle-up'
+import HorizontalRule from '@primeicons/vue/horizontal-rule'
+import AngleDown from '@primeicons/vue/angle-down'
+import AngleDoubleDown from '@primeicons/vue/angle-double-down'
+
 const modalPdfVisible = ref(false)
 const reportePdf = ref<any>(null)
 const procesandoPdf = ref(false)
@@ -226,6 +254,7 @@ const filtros = ref({
   busqueda: '',
   fecha: '',
   problema: '',
+  prioridad: '',
   estado: 'En Proceso',
 })
 
@@ -247,6 +276,16 @@ const botonesPorEstado: Record<string, number> = {
   'Pendiente de Finalización': 3, // PDF, ver, en espera
 }
 const botonesSkeleton = computed(() => botonesPorEstado[filtros.value.estado] ?? 2)
+
+// Prioridad: 1 = Muy Alta ... 5 = Muy Baja
+const PRIORIDADES: Record<number, { nombre: string; icono: any; color: string }> = {
+  1: { nombre: 'Muy Alta', icono: AngleDoubleUp, color: '#c62828' },
+  2: { nombre: 'Alta', icono: AngleUp, color: '#ef6c00' },
+  3: { nombre: 'Media', icono: HorizontalRule, color: '#b08900' },
+  4: { nombre: 'Baja', icono: AngleDown, color: '#2e7d32' },
+  5: { nombre: 'Muy Baja', icono: AngleDoubleDown, color: '#1976d2' },
+}
+const infoPrioridad = (p: number) => PRIORIDADES[p] ?? null
 
 onMounted(async () => {
   // mostrarCargando() // Desactivado: los skeletons ya indican que se está cargando
@@ -387,7 +426,9 @@ const cargarReportes = async () => {
     console.error('Error al cargar títulos de avance:', tAvError.message)
     Swal.fire('Error', 'No se pudieron cargar los títulos de avance.', 'error')
   }
-  titulosAvance.value = tAv || []
+    // Avance: un solo título (id 8), se muestra fijo y deshabilitado
+  const tituloAvance = (tAv || []).find((t: any) => t.id === 8) ?? (tAv || [])[0]
+  titulosAvance.value = tituloAvance ? [tituloAvance] : []
 
   cargando.value = false
 }
@@ -428,7 +469,10 @@ const reportesFiltrados = computed(() => {
 
     const coincideEstado = r.estado_jefe === filtros.value.estado
 
-    return coincideBusqueda && coincideProblema && coincideFecha && coincideEstado
+    const coincidePrioridad =
+      filtros.value.prioridad === '' || String(r.prioridad) === filtros.value.prioridad
+
+    return coincideBusqueda && coincideProblema && coincideFecha && coincideEstado && coincidePrioridad
   })
 })
 
@@ -682,3 +726,21 @@ const cerrarSesion = async () => {
 <style src="../assets/panelJefe.css"></style>
 <style src="../assets/skeletons.css"></style>
 <style src="../assets/tablaTarjetas.css"></style>
+<style scoped>
+/* Columna estrecha de prioridad */
+.col-prioridad {
+  width: 1%;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.prioridad-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+</style>

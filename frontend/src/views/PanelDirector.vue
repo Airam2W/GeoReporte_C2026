@@ -1465,6 +1465,8 @@ const ejecutarGuardadoUsuario = async (formData: any, esEdicion: boolean) => {
 
     cerrarModalForm()
     await cargarDatos()
+    await cargarCatalogos() // Para actualizar la lista de roles y departamentos en caso de que se haya creado un nuevo usuario
+    await cargarDepartamentos() // Para actualizar la lista de departamentos en caso de que se haya creado un nuevo usuario
   } catch (error: any) {
     console.error('Error al guardar usuario: ', error)
     Swal.fire('Error', 'Ocurrió un problema al guardar el usuario. ', 'error')
