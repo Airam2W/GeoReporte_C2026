@@ -37,6 +37,7 @@ import onnx
 import onnxruntime as ort
 from supabase import Client, create_client
 from ultralytics import YOLO
+import time
 
 try:
     from zoneinfo import ZoneInfo
@@ -97,6 +98,7 @@ TAMANO_LOTE_UPDATE = 100
 # Utilidades
 # ----------------------------------------------------------------------
 
+
 def log(mensaje: str, nombre: str | None = None) -> None:
     hora = datetime.now(ZONA).strftime("%H:%M:%S")
     prefijo = f"[{nombre}] " if nombre else ""
@@ -141,10 +143,56 @@ def descargar(bucket: str, ruta: str) -> bytes:
 def subir(bucket: str, ruta: str, contenido: bytes) -> None:
     if supabase is None:
         raise RuntimeError("El cliente de Supabase no está inicializado.")
+
     supabase.storage.from_(bucket).upload(
         ruta,
         contenido,
-        {"content-type": "application/octet-stream", "upsert": "true"},
+        {
+            "content-type": "application/octet-stream",
+            "cache-control": "0",
+            "upsert": "true",
+        },
+    )
+
+
+def subir_y_verificar(
+    bucket: str,
+    ruta: str,
+    contenido: bytes,
+    nombre: str | None = None,
+) -> None:
+    subir(bucket, ruta, contenido)
+
+    hash_local = sha256_bytes(contenido)
+    tamano_local = len(contenido)
+
+    for intento in range(1, 6):
+        contenido_remoto = descargar(bucket, ruta)
+
+        hash_remoto = sha256_bytes(contenido_remoto)
+        tamano_remoto = len(contenido_remoto)
+
+        if hash_remoto == hash_local:
+            log(
+                f"{ruta} subido y verificado correctamente ({tamano_remoto} bytes).",
+                nombre,
+            )
+            return
+
+        log(
+            f"Verificación {intento}/5 de {ruta}: "
+            f"tamaño local={tamano_local}, "
+            f"remoto={tamano_remoto}, "
+            f"SHA local={hash_local[:12]}, "
+            f"remoto={hash_remoto[:12]}.",
+            nombre,
+        )
+
+        if intento < 5:
+            time.sleep(intento * 2)
+
+    raise RuntimeError(
+        f"Supabase no devolvió el contenido esperado para {ruta} después de 5 intentos."
     )
 
 
@@ -175,8 +223,7 @@ def config_exportacion(onnx_viejo: Path) -> dict:
                 cfg["imgsz"] = forma_entrada[2]
 
             cfg["dynamic"] = any(
-                not isinstance(dimension, int)
-                for dimension in forma_entrada
+                not isinstance(dimension, int) for dimension in forma_entrada
             )
 
         # Recuperar formato de salida.
@@ -202,9 +249,7 @@ def config_exportacion(onnx_viejo: Path) -> dict:
 
             else:
                 cfg["nms"] = False
-                log(
-                    "El ONNX original utiliza salida sin NMS integrado."
-                )
+                log("El ONNX original utiliza salida sin NMS integrado.")
 
         # Recuperar opset.
         modelo = onnx.load(
@@ -231,7 +276,8 @@ def firma_onnx(ruta: Path) -> dict:
     sesion = ort.InferenceSession(str(ruta), providers=["CPUExecutionProvider"])
     entrada = sesion.get_inputs()[0]
     dimensiones = [
-        dimension if isinstance(dimension, int) and dimension > 0
+        dimension
+        if isinstance(dimension, int) and dimension > 0
         else (1 if indice == 0 else 640)
         for indice, dimension in enumerate(entrada.shape)
     ]
@@ -247,7 +293,10 @@ def firma_onnx(ruta: Path) -> dict:
 
 def _normalizar(firma: dict) -> tuple:
     def normalizar_forma(forma):
-        return tuple(dimension if isinstance(dimension, int) else "dinamico" for dimension in forma)
+        return tuple(
+            dimension if isinstance(dimension, int) else "dinamico"
+            for dimension in forma
+        )
 
     return (
         normalizar_forma(firma["entrada"]),
@@ -286,6 +335,7 @@ def validar_modelo_nuevo(
 # ----------------------------------------------------------------------
 # Base de datos y fotografías
 # ----------------------------------------------------------------------
+
 
 def obtener_reportes(id_foto: int) -> list[dict]:
     """Obtiene todos los reportes que conservan el ID de clasificación indicado."""
@@ -353,7 +403,7 @@ def marcar_fotos_usadas(id_actual: int, folios: list[str]) -> None:
         return
 
     for indice in range(0, len(folios), TAMANO_LOTE_UPDATE):
-        lote = folios[indice:indice + TAMANO_LOTE_UPDATE]
+        lote = folios[indice : indice + TAMANO_LOTE_UPDATE]
         (
             supabase.table("reportes")
             .update({"fotoDepartamentoID": 0})
@@ -366,6 +416,7 @@ def marcar_fotos_usadas(id_actual: int, folios: list[str]) -> None:
 # ----------------------------------------------------------------------
 # Dataset YOLO
 # ----------------------------------------------------------------------
+
 
 def elegir_negativas(
     nombre: str,
@@ -444,28 +495,24 @@ def construir_dataset(
 
             clase_demo = min(modelo_base.names.keys())
 
-            lineas = [
-                f"{clase_demo} 0.500000 0.500000 1.000000 1.000000"
-            ]
+            lineas = [f"{clase_demo} 0.500000 0.500000 1.000000 1.000000"]
 
             etiquetadas.append((folio, ruta, lineas))
             continue
 
         lineas = [
             f"{int(clase)} {x:.6f} {y:.6f} {w:.6f} {h:.6f}"
-            for clase, (x, y, w, h) in zip(
-                cajas.cls.tolist(), cajas.xywhn.tolist()
-            )
+            for clase, (x, y, w, h) in zip(cajas.cls.tolist(), cajas.xywhn.tolist())
         ]
 
         etiquetadas.append((folio, ruta, lineas))
 
     log(
-    f"Fotografías positivas utilizables: {len(etiquetadas)} | "
-    f"Sin detecciones originales (etiquetadas artificialmente): {sin_deteccion}",
-    nombre,
+        f"Fotografías positivas utilizables: {len(etiquetadas)} | "
+        f"Sin detecciones originales (etiquetadas artificialmente): {sin_deteccion}",
+        nombre,
     )
-    
+
     # El mínimo se exige sobre fotografías positivas utilizables; las negativas
     # nunca pueden completar este mínimo.
     if len(etiquetadas) < MIN_IMAGENES:
@@ -536,6 +583,7 @@ def construir_dataset(
 # Preparación de cada modelo (todavía NO sube ni reemplaza archivos)
 # ----------------------------------------------------------------------
 
+
 def procesar_modelo(
     modelo: dict,
     negativas: list[tuple[str, Path]],
@@ -557,7 +605,10 @@ def procesar_modelo(
         )
         reportes = obtener_reportes(depto_id)
         if not reportes:
-            log("No hay fotografías positivas nuevas para este modelo. Se omite.", nombre)
+            log(
+                "No hay fotografías positivas nuevas para este modelo. Se omite.",
+                nombre,
+            )
             return "sin_datos", None
 
         log(f"Se encontraron {len(reportes)} reportes positivos.", nombre)
@@ -576,7 +627,10 @@ def procesar_modelo(
 
         log("Descargando fotografías positivas del bucket 'fotos'...", nombre)
         fotos = descargar_fotos(nombre, reportes, carpeta_fotos)
-        log(f"Fotografías positivas descargadas: {len(fotos)} de {len(reportes)}.", nombre)
+        log(
+            f"Fotografías positivas descargadas: {len(fotos)} de {len(reportes)}.",
+            nombre,
+        )
         if not fotos:
             log("No se pudo descargar ninguna fotografía positiva. Se omite.", nombre)
             return "sin_datos", None
@@ -663,7 +717,10 @@ def procesar_modelo(
             if carpeta.exists():
                 shutil.rmtree(carpeta, ignore_errors=True)
                 try:
-                    log(f"Carpeta temporal eliminada: {carpeta.relative_to(RAIZ)}", nombre)
+                    log(
+                        f"Carpeta temporal eliminada: {carpeta.relative_to(RAIZ)}",
+                        nombre,
+                    )
                 except ValueError:
                     pass
 
@@ -671,6 +728,7 @@ def procesar_modelo(
 # ----------------------------------------------------------------------
 # Publicación global con rollback
 # ----------------------------------------------------------------------
+
 
 def restaurar_actualizaciones(
     nombres_supabase_tocados: list[str],
@@ -686,17 +744,23 @@ def restaurar_actualizaciones(
             original = ORIGINALES / f"{nombre}{extension}"
             try:
                 if not original.exists() or original.stat().st_size == 0:
-                    raise RuntimeError(f"No existe el respaldo original {original.name}.")
+                    raise RuntimeError(
+                        f"No existe el respaldo original {original.name}."
+                    )
 
                 contenido = original.read_bytes()
                 subir(BUCKET_MODELOS, original.name, contenido)
                 restaurado = descargar(BUCKET_MODELOS, original.name)
                 if sha256_bytes(restaurado) != sha256_bytes(contenido):
-                    raise RuntimeError(f"La verificación del respaldo {original.name} falló.")
+                    raise RuntimeError(
+                        f"La verificación del respaldo {original.name} falló."
+                    )
 
                 log(f"Restaurado y verificado {original.name} en Supabase.", nombre)
             except Exception as error:
-                mensaje = f"No se pudo restaurar {nombre}{extension} en Supabase: {error}"
+                mensaje = (
+                    f"No se pudo restaurar {nombre}{extension} en Supabase: {error}"
+                )
                 log(f"ADVERTENCIA: {mensaje}", nombre)
                 errores.append(mensaje)
 
@@ -706,11 +770,15 @@ def restaurar_actualizaciones(
         try:
             if repo_existia.get(nombre, False):
                 if not respaldo_repo.exists():
-                    raise RuntimeError(f"No existe el respaldo local {respaldo_repo.name}.")
+                    raise RuntimeError(
+                        f"No existe el respaldo local {respaldo_repo.name}."
+                    )
                 destino_repo.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(respaldo_repo, destino_repo)
                 if sha256_archivo(destino_repo) != sha256_archivo(respaldo_repo):
-                    raise RuntimeError("El ONNX local restaurado no coincide con su respaldo.")
+                    raise RuntimeError(
+                        "El ONNX local restaurado no coincide con su respaldo."
+                    )
                 log("Restaurado y verificado el ONNX anterior del repositorio.", nombre)
             elif destino_repo.exists():
                 destino_repo.unlink()
@@ -736,12 +804,13 @@ def negativas_usadas_por_todos(
     actualizaciones: dict[str, dict], nombres_modelos: list[str]
 ) -> set[str]:
     """Devuelve solo negativas incluidas en el dataset de cada uno de los modelos."""
-    if not nombres_modelos or not all(nombre in actualizaciones for nombre in nombres_modelos):
+    if not nombres_modelos or not all(
+        nombre in actualizaciones for nombre in nombres_modelos
+    ):
         return set()
 
     conjuntos = [
-        set(actualizaciones[nombre]["folios_negativos"])
-        for nombre in nombres_modelos
+        set(actualizaciones[nombre]["folios_negativos"]) for nombre in nombres_modelos
     ]
     return set.intersection(*conjuntos) if conjuntos else set()
 
@@ -776,15 +845,16 @@ def aplicar_actualizaciones(actualizaciones: dict[str, dict]) -> None:
                 if not contenido:
                     raise RuntimeError(f"El archivo nuevo {archivo.name} está vacío.")
 
-                log(f"Subiendo {archivo.name} a Supabase ('{BUCKET_MODELOS}')...", nombre)
-                subir(BUCKET_MODELOS, archivo.name, contenido)
-
-                contenido_remoto = descargar(BUCKET_MODELOS, archivo.name)
-                if sha256_bytes(contenido_remoto) != sha256_bytes(contenido):
-                    raise RuntimeError(
-                        f"Supabase guardó {archivo.name} con un contenido diferente."
-                    )
-                log(f"{archivo.name} subido y verificado en Supabase.", nombre)
+                log(
+                    f"Subiendo {archivo.name} a Supabase ('{BUCKET_MODELOS}')...",
+                    nombre,
+                )
+                subir_y_verificar(
+                    BUCKET_MODELOS,
+                    archivo.name,
+                    contenido,
+                    nombre,
+                )
 
             destino_repo = MODELS_DIR / f"{nombre}.onnx"
             nombres_repo_tocados.append(nombre)
@@ -808,18 +878,24 @@ def aplicar_actualizaciones(actualizaciones: dict[str, dict]) -> None:
 
         detalle = ""
         if errores_restauracion:
-            detalle = " | También hubo problemas durante la restauración: " + " ; ".join(
-                errores_restauracion
+            detalle = (
+                " | También hubo problemas durante la restauración: "
+                + " ; ".join(errores_restauracion)
             )
         else:
-            log("Rollback global terminado: se restauraron los modelos que habían sido tocados.")
+            log(
+                "Rollback global terminado: se restauraron los modelos que habían sido tocados."
+            )
 
-        raise RuntimeError(f"No se pudo completar la publicación global: {error}.{detalle}") from error
+        raise RuntimeError(
+            f"No se pudo completar la publicación global: {error}.{detalle}"
+        ) from error
 
 
 # ----------------------------------------------------------------------
 # Descargas iniciales
 # ----------------------------------------------------------------------
+
 
 def descargar_todos() -> dict[str, bool]:
     log("Descargando los modelos (.pt y .onnx) desde Supabase...")
@@ -850,22 +926,35 @@ def descargar_todos() -> dict[str, bool]:
 
 def descargar_negativas() -> list[tuple[str, Path]]:
     """Descarga una sola vez las fotos -2; los errores de consulta abortan la ejecución."""
-    log(f"Consultando fotografías incorrectas (fotoDepartamentoID = {NEGATIVO_ID})...", "negativas")
+    log(
+        f"Consultando fotografías incorrectas (fotoDepartamentoID = {NEGATIVO_ID})...",
+        "negativas",
+    )
     reportes = obtener_reportes(NEGATIVO_ID)
 
     if not reportes:
-        log("No hay fotografías incorrectas nuevas. Solo habrá entrenamiento positivo.", "negativas")
+        log(
+            "No hay fotografías incorrectas nuevas. Solo habrá entrenamiento positivo.",
+            "negativas",
+        )
         return []
 
-    log(f"Se encontraron {len(reportes)} reportes incorrectos. Descargando...", "negativas")
+    log(
+        f"Se encontraron {len(reportes)} reportes incorrectos. Descargando...",
+        "negativas",
+    )
     fotos = descargar_fotos("negativas", reportes, NEGATIVAS_DIR)
-    log(f"Fotografías incorrectas descargadas: {len(fotos)} de {len(reportes)}.", "negativas")
+    log(
+        f"Fotografías incorrectas descargadas: {len(fotos)} de {len(reportes)}.",
+        "negativas",
+    )
     return fotos
 
 
 # ----------------------------------------------------------------------
 # Resumen
 # ----------------------------------------------------------------------
+
 
 def escribir_resumen(resultados: dict[str, str], notas: list[str]) -> None:
     etiquetas = {
@@ -903,6 +992,7 @@ def escribir_resumen(resultados: dict[str, str], notas: list[str]) -> None:
 # ----------------------------------------------------------------------
 # Principal
 # ----------------------------------------------------------------------
+
 
 def main() -> None:
     global supabase
@@ -951,7 +1041,10 @@ def main() -> None:
 
             for modelo in MODELOS:
                 nombre = modelo["nombre"]
-                print(f"::group::Modelo {nombre} (departamento {modelo['id']})", flush=True)
+                print(
+                    f"::group::Modelo {nombre} (departamento {modelo['id']})",
+                    flush=True,
+                )
                 try:
                     estado, archivos = procesar_modelo(modelo, negativas)
                     resultados[nombre] = estado
@@ -1029,7 +1122,9 @@ def main() -> None:
 
                         if negativas_comunes:
                             try:
-                                marcar_fotos_usadas(NEGATIVO_ID, sorted(negativas_comunes))
+                                marcar_fotos_usadas(
+                                    NEGATIVO_ID, sorted(negativas_comunes)
+                                )
                                 mensaje = (
                                     "Fotografías negativas marcadas como usadas (0): "
                                     f"{len(negativas_comunes)}. Se utilizaron en los siete modelos."
@@ -1058,7 +1153,9 @@ def main() -> None:
                         notas.append(mensaje)
 
             else:
-                log("Ningún modelo reunió las condiciones para entrenarse. No se publicaron cambios.")
+                log(
+                    "Ningún modelo reunió las condiciones para entrenarse. No se publicaron cambios."
+                )
                 if negativas:
                     mensaje = "No se utilizaron fotografías negativas; permanecen pendientes (-2)."
                     log(mensaje, "negativas")
