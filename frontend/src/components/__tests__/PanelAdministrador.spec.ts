@@ -107,6 +107,7 @@ describe('Pruebas del panel del administrador', () => {
 
 	beforeEach(async () => {
 		vi.clearAllMocks()
+		vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: true } as any)
 		reportesEstado = structuredClone(reportesMock)
 
 		// La sesión vive en el token "userToken" y el panel exige tipo_id === 2
@@ -240,14 +241,15 @@ describe('Pruebas del panel del administrador', () => {
 	it('rechaza un reporte mediante el modal de motivo y notas', async () => {
 		// Paso 1: abre el modal de rechazo
 		wrapper.vm.rechazarReporte('ALU-BAC-20260915-001-ABC123')
-		await wrapper.vm.$nextTick()
+		await flushPromises()
 
 		// Paso 2: el modal emite "confirm" con el motivo y las notas
-		wrapper.findComponent(RechazarReporteModal).vm.$emit('confirm', {
+		await wrapper.findComponent(RechazarReporteModal).vm.$emit('confirm', {
 			titulo_id: 7,
 			notas: 'No procede',
 			tituloNombre: 'No procedente',
 		})
+		await flushPromises()
 		await flushPromises()
 
 		expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ title: '¿Rechazar reporte?' }))
