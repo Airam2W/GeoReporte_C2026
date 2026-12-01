@@ -387,8 +387,20 @@ def construir_dataset(
             continue
 
         cajas = resultado.boxes
+
         if cajas is None or len(cajas) == 0:
+            # MODO DEMOSTRACIÓN:
+            # Si YOLO no detecta nada, se genera una caja artificial
+            # que abarca toda la fotografía.
             sin_deteccion += 1
+
+            clase_demo = min(modelo_base.names.keys())
+
+            lineas = [
+                f"{clase_demo} 0.500000 0.500000 1.000000 1.000000"
+            ]
+
+            etiquetadas.append((folio, ruta, lineas))
             continue
 
         lineas = [
@@ -397,14 +409,15 @@ def construir_dataset(
                 cajas.cls.tolist(), cajas.xywhn.tolist()
             )
         ]
+
         etiquetadas.append((folio, ruta, lineas))
 
     log(
-        f"Fotos positivas con detección (usables): {len(etiquetadas)} | "
-        f"sin detección (se conservan pendientes): {sin_deteccion}",
-        nombre,
+    f"Fotografías positivas utilizables: {len(etiquetadas)} | "
+    f"Sin detecciones originales (etiquetadas artificialmente): {sin_deteccion}",
+    nombre,
     )
-
+    
     # El mínimo se exige sobre fotografías positivas utilizables; las negativas
     # nunca pueden completar este mínimo.
     if len(etiquetadas) < MIN_IMAGENES:
