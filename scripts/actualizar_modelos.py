@@ -84,7 +84,7 @@ RUNS = TRABAJO / "runs"
 NEGATIVAS_DIR = TRABAJO / "negativas"
 
 EPOCHS = int(os.environ.get("EPOCHS", 5))
-MIN_IMAGENES = int(os.environ.get("MIN_IMAGENES", 20))
+MIN_IMAGENES = int(os.environ.get("MIN_IMAGENES", 1))
 CONF_ETIQUETA = float(os.environ.get("CONF_ETIQUETA", 0.5))
 RATIO_NEGATIVAS = float(os.environ.get("RATIO_NEGATIVAS", 0.5))
 PORCENTAJE_VALIDACION = 0.2
