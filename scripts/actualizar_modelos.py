@@ -144,13 +144,12 @@ def subir(bucket: str, ruta: str, contenido: bytes) -> None:
     if supabase is None:
         raise RuntimeError("El cliente de Supabase no está inicializado.")
 
-    supabase.storage.from_(bucket).upload(
+    supabase.storage.from_(bucket).update(
         ruta,
         contenido,
         {
             "content-type": "application/octet-stream",
             "cache-control": "0",
-            "upsert": "true",
         },
     )
 
