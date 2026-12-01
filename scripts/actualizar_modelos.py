@@ -137,7 +137,13 @@ supabase: Client | None = None
 def descargar(bucket: str, ruta: str) -> bytes:
     if supabase is None:
         raise RuntimeError("El cliente de Supabase no está inicializado.")
-    return supabase.storage.from_(bucket).download(ruta)
+
+    # Cada descarga usa una URL distinta para evitar que la CDN devuelva
+    # una copia almacenada en caché de una versión anterior del objeto.
+    return supabase.storage.from_(bucket).download(
+        ruta,
+        query_params={"t": str(time.time_ns())},
+    )
 
 
 def subir(bucket: str, ruta: str, contenido: bytes) -> None:
