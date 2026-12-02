@@ -892,6 +892,7 @@ router.get(
                 'folio',
                 'descripcion',
                 'nombre',
+                'correo',
                 'telefono',
                 'domicilio',
                 'referencias',
@@ -1015,6 +1016,7 @@ router.get(
                 'folio',
                 'descripcion',
                 'domicilio',
+                'correo',
                 'referencias',
                 'mensajeAI',
                 'fotoTipoID',
@@ -1055,6 +1057,31 @@ router.get(
             .from('jefes')
             .select('id, usuario_id, usuarios(nombre, apellido_p, apellido_m, estadoadministrativo)')
             .eq('supervisor_id', valor)
+
+        responder(res, result)
+    })
+)
+
+// (obtenerCorreoReporte)
+router.get(
+    '/reportes/correo',
+    verificarTokenJWT,
+    validarAutenticacion,
+    validarAutorizacion([2, 3, 6]),
+    manejarErrores(async (req, res) => {
+        const { valor } = req.query
+        if (typeof valor !== 'string' || !valor.trim()) {
+            return res.status(400).json({
+                data: null,
+                error: { message: 'Folio no proporcionado o inválido.' }
+            })
+        }
+
+        const result = await supabase
+            .from('reportes')
+            .select('correo')
+            .eq('folio', valor)
+            .single()
 
         responder(res, result)
     })

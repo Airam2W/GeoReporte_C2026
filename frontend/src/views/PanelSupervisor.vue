@@ -225,6 +225,7 @@ import {
   crearHistorialReporteConFoto,
   crearHistorialReporte,
   agregarHistorial,
+  obtenerCorreoReporte,
 } from '../services/supabaseController'
 import ReporteDetalleModal from '../components/ReporteDetalleModal.vue'
 import Swal from 'sweetalert2'
@@ -276,6 +277,7 @@ const procesandoPdf = ref(false)
 
 const modalFinalizarVisible = ref(false)
 const folioAFinalizar = ref('')
+const correoReporte = ref('')
 const jefeAFinalizar = ref('')
 const notasFinalizar = ref('')
 const fotoFinalizar = ref('')
@@ -932,13 +934,17 @@ const resolverFinalizacion = async (decision: 'aceptar' | 'denegar', notas: stri
     await cargarReportes()
 
     // Enviar correo por Gmail de la Finalizacion del Reporte
+    const correoReporte = await obtenerCorreoReporte(folio)
+    const supervisorNombreCompleto = supervisor.value.nombre
+      ? `${supervisor.value.nombre} ${supervisor.value.apellido_p} ${supervisor.value.apellido_m || ''}`.trim()
+      : 'Supervisor no disponible'
     const correoData = {
       folio: folio,
       jefe: jefeAFinalizar.value,
-      supervisor: supervisor.value.nombre,
+      supervisor: supervisorNombreCompleto,
       decision: acepta ? 'aceptada' : 'denegada',
       notas: notas,
-      correo: reportePdf.value?.correo || 'No disponible',
+      correo: correoReporte.data?.correo || 'No disponible',
     }
 
     if (!correoData.correo) {

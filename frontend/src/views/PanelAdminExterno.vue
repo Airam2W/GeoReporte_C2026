@@ -189,6 +189,7 @@ import {
   actualizarEstadoReporte,
   obtenerDepartamentosExternosPorID,
   agregarHistorial,
+  obtenerCorreoReporte,
 } from '../services/supabaseController'
 import { truncarTexto } from '../logic/panelAdministrador'
 import { generarPdfReporte } from '../logic/reportePdf'
@@ -377,9 +378,9 @@ const descargarYEnviar = async (correo: string) => {
     const correoData = {
       folio: reportePdf.value.folio,
       departamento: admin.value.departamento,
-      problema: reportePdf.value.problemas_externos?.nombre || 'No disponible',
-      titulo: reportePdf.value.titulo || 'No disponible',
-      notas: reportePdf.value.notas || 'No disponible',
+      problema: reportePdf.value.problemas_externos?.nombre || 'Indispensable',
+      titulo: reportePdf.value.titulo || 'Respaldo',
+      notas: reportePdf.value.notas || 'Respaldo del reporte en PDF',
       correo: correo || admin.value.correo || '',
       pdfBlob: pdfBlob,
       pdfNombre: nombreArchivo,
@@ -520,13 +521,15 @@ const rechazarReporte = async (folio: string) => {
         if (index !== -1) reportes.value[index].estado = 'Rechazado'
 
         // Enviar correo por Gmail de rechazo del reporte
+        const correoReporte = await obtenerCorreoReporte(folio)
         const correoData = {
           folio,
           departamento: admin.value.departamento,
-          problema: reporteActivo.value?.problemas?.nombre || 'No disponible',
-          titulo: reporteActivo.value?.titulo || 'No disponible',
-          notas: reporteActivo.value?.notas || 'No disponible',
-          correo: reporteActivo.value?.correo || '',
+          problema: reporteActivo.value?.problemas?.nombre || 'Indispensable',
+          titulo: reporteActivo.value?.titulo || 'Rechazado',
+          notas: reporteActivo.value?.notas || 'Rechazo del reporte',
+          correo: correoReporte.data?.correo || '',
+          decision: 'denegada',
         }
 
         if (!correoData.correo)
@@ -590,13 +593,15 @@ const devolverReporte = async (folio: string, nuevoEstado: 'Finalizado' | 'Turna
         if (index !== -1) reportes.value[index].estado = nuevoEstado
         // Enviar correo por Gmail de finalización del reporte si es "Finalizado"
         if (nuevoEstado === 'Finalizado') {
+          const correoReporte = await obtenerCorreoReporte(folio)
           const correoData = {
             folio,
             departamento: admin.value.departamento,
-            problema: reporteActivo.value?.problemas?.nombre || 'No disponible',
-            titulo: reporteActivo.value?.titulo || 'No disponible',
-            notas: reporteActivo.value?.notas || 'No disponible',
-            correo: reporteActivo.value?.correo || '',
+            problema: reporteActivo.value?.problemas?.nombre || 'Indispensable',
+            titulo: reporteActivo.value?.titulo || 'Finalizado',
+            notas: reporteActivo.value?.notas || 'Finalización del reporte',
+            correo: correoReporte.data?.correo || '',
+            decision: 'aceptada',
           }
 
           if (!correoData.correo) {
@@ -607,6 +612,7 @@ const devolverReporte = async (folio: string, nuevoEstado: 'Finalizado' | 'Turna
             if (!resultadoGmail.ok) {
               console.error('Error al enviar:', resultadoGmail.mensaje)
               console.error('Error detallado:', resultadoGmail.error)
+              console.error('correoData:', correoData)
             }
           }
 

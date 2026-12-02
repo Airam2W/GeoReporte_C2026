@@ -468,8 +468,6 @@ app.post('/enviar/correo/finalizacion-reporte', async (req, res) => {
       ${notas ? cajaNota(aceptada ? 'Observaciones del cierre' : 'Observaciones del supervisor', notas, aceptada ? '#2e7d32' : '#f57f17') : ''}
       ${tablaDatos([
         ['Estado', aceptada ? 'Finalizado' : 'En proceso'],
-        ['Supervisor responsable', supervisor],
-        ['Personal que atendió', jefe],
       ])}
       ${parrafo('Puedes consultar el estado de tu reporte en cualquier momento con tu número de folio:')}
       ${botonLink('Consultar estado de mi reporte', URL_BUSCADOR + `/#/?folio=${folio}`)}

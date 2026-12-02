@@ -39,7 +39,7 @@
           <button class="btn-peligroso" type="button" :disabled="guardando" @click="$emit('denegar', notas.trim())">
             Denegar
           </button>
-          <button class="btn-primario" type="button" :disabled="guardando" @click="$emit('aceptar', notas.trim())">
+          <button class="btn-primario btn-aceptar" type="button" :disabled="guardando" @click="$emit('aceptar', notas.trim())">
             {{ guardando ? 'Procesando...' : 'Aceptar' }}
           </button>
         </div>

@@ -260,6 +260,7 @@ import {
   obtenerTodosDepartamentosExternos,
   obtenerTodosJefes,
   agregarHistorial,
+  obtenerCorreoReporte,
 } from '../services/supabaseController'
 import ReporteDetallePanel from '../components/ReporteDetallePanel.vue'
 import Swal from 'sweetalert2'
@@ -701,13 +702,14 @@ const confirmarTurnado = async (datos: any) => {
     }
 
     // Enviar correo por Gmail del Turnado del Reporte
+    const correoReporte = await obtenerCorreoReporte(folio)
     const correoData = {
       folio,
       departamentoAnteriorNombre: admin.value.departamento,
       departamentoTurnadoNombre: datos.departamentoNombre,
       administradorNombre: datos.administradorNombre,
       tipo: datos.tipo,
-      correo: reportePdf.value?.correo || '',
+      correo: correoReporte.data?.correo || '',
     }
 
     if (!correoData.correo) {

@@ -139,6 +139,12 @@ export async function obtenerReportesMapa() {
   })
 }
 
+export async function obtenerCorreoReporte(folio: string) {
+  return request(`/reportes/correo?${new URLSearchParams({ valor: String(folio) }).toString()}`, {
+    method: 'GET',
+  })
+}
+
 export async function obtenerHistorial(params: {
   pagina?: number
   limite?: number

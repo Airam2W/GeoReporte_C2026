@@ -24,16 +24,68 @@ textarea:focus { border-color: #621132; }
 .sin-foto { color: #aaa; font-style: italic; padding: 24px; }
 
 .btn-peligroso {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 10px 20px;
-  border-radius: 8px;
+  font-family: inherit;
   font-weight: 600;
-  cursor: pointer;
+  line-height: 1.2;
+  color: #ffffff;
+  background-color: #b51d1d;
   border: none;
-  background: #c62828;
-  color: #fff;
-  transition: 0.2s;
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none; /* Evita seleccionar el texto al hacer clic rápido */
+  transition: background-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
 }
-.btn-peligroso:hover { background: #b71c1c; }
+
+/* Efecto al pasar el cursor */
+.btn-peligroso:hover {
+  background-color: #e52727;
+}
+
+/* Efecto al presionar el botón */
+.btn-peligroso:active {
+  background-color: #9a0007;
+}
+
+/* Accesibilidad al navegar con teclado (Tab) */
+.btn-peligroso:focus-visible {
+  outline: 3px solid rgba(198, 40, 40, 0.45);
+  outline-offset: 2px;
+}
+
+/* Estado deshabilitado */
+.btn-peligroso:disabled {
+  background-color: #e57373;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+  opacity: 0.7;
+}
+
+.btn-aceptar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  font-family: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #ffffff;
+  background-color: #16a864 !important;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none; /* Evita seleccionar el texto al hacer clic rápido */
+  transition: background-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.btn-aceptar:hover {
+  background-color: #1ebf6e !important;
+}
+
 .btn-peligroso:disabled,
 .btn-primario:disabled,
 .btn-secundario:disabled { opacity: 0.6; cursor: not-allowed; }
