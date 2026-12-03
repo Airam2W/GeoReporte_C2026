@@ -21,7 +21,7 @@ const { funcionesBackend, respuestaVacia } = vi.hoisted(() => {
     'obtenerDepartamentosOrdenadosPorId', 'obtenerProblemasPorDepartamentoID',
     'obtenerReportesPorDepartamentoExternoID', 'obtenerReportesPorDepartamentoInternoID',
     'obtenerReportesJefe', 'obtenerReportesSupervisor', 'obtenerJefesPorSupervisor',
-    'obtenerHistorial', 'obtenerReportesMapa',
+    'obtenerHistorial', 'obtenerReportesMapa','obtenerCorreoReporte',
     // PUT
     'actualizarEstadoReporte', 'actualizarEstadoReporteConJefeFechaInicio',
     'actualizarEstadoReporteConFechaCierre', 'actualizarEstadoReporteQuitarSupervisor',
@@ -42,7 +42,7 @@ const { funcionesBackend, respuestaVacia } = vi.hoisted(() => {
     'eliminarProblemaInterno', 'eliminarProblemaExterno',
     'eliminarDepartamentoInterno', 'eliminarDepartamentoExterno',
     // STORAGE
-    'uploadFoto', 'getPublicUrl', 'eliminarFotoBucket',
+    'uploadFoto', 'getPublicUrl', 'eliminarFotoBucket', 
   ]
 
   return { funcionesBackend, respuestaVacia }
