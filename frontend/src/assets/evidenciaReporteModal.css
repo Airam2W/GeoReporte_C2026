@@ -31,7 +31,7 @@ textarea:focus { border-color: #621132; }
 .zona-foto:hover { border-color: #621132; background: #f5e9ee; }
 .zona-foto span { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 16px; }
 .zona-foto small { color: #999; font-size: 0.75rem; }
-.zona-foto img { width: 100%; max-height: 240px; object-fit: contain; } 
+.zona-foto img { width: 100%; max-height: 240px; object-fit: contain; }
 
 .acciones-foto {
   display: flex;
@@ -48,4 +48,34 @@ textarea:focus { border-color: #621132; }
 .zona-foto:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.btn-foto {
+  flex: 1;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  padding: 12px;
+
+  border-radius: 12px;
+
+  background: var(--dorado);
+  color: var(--tinto);
+
+  cursor: pointer;
+  font-weight: 600;
+
+  transition: .2s;
+}
+
+.btn-foto-camara {
+  background: var(--dorado);
+}
+
+.btn-imagen {
+  background: #d0d0d0;
+  /* color: var(--blanco); */
 }
