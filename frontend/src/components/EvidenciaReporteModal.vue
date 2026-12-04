@@ -43,15 +43,15 @@
               @click="inputCamara?.click()">
               <img v-if="vistaPrevia" :src="vistaPrevia" alt="Vista previa" />
               <span v-else-if="procesandoFoto">Procesando imagen...</span>
-              <span v-else>📷 Aún no hay imagen<small>JPG, PNG o WEBP · máx. 5 MB</small></span>
+              <span v-else><Camera /> Aún no hay imagen<small>JPG, PNG o WEBP · máx. 5 MB</small></span>
             </button>
 
             <div class="acciones-foto">
-              <button type="button" class="btn-primario" :disabled="procesandoFoto" @click="inputCamara?.click()">
-                📷 {{ vistaPrevia ? 'Volver a tomar' : 'Tomar foto' }}
+              <button type="button" class="btn-foto btn-foto-camara" :disabled="procesandoFoto" @click="inputCamara?.click()">
+                <Camera /> {{ vistaPrevia ? 'Volver a tomar' : 'Tomar foto' }}
               </button>
-              <button type="button" class="btn-secundario" :disabled="procesandoFoto" @click="inputGaleria?.click()">
-                🖼️ Elegir de galería
+              <button type="button" class="btn-foto btn-imagen" :disabled="procesandoFoto" @click="inputGaleria?.click()">
+                <ImageIcon /> {{ vistaPrevia ? 'Cambiar foto' : 'Elegir de galería' }}
               </button>
             </div>
 
@@ -71,7 +71,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import ImageIcon from '@primeicons/vue/image';
+import Camera from '@primeicons/vue/camera';
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
